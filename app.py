@@ -1,5 +1,5 @@
 def greet():
-    message = "mansi gadhed hai"
+    message = "Hello, welcome to the application!"
     print(message)
 
     
