@@ -9,7 +9,8 @@ jobs:
 
   build-push-deploy:
 
-    runs-on: ubuntu-latest
+    # Run this job on your Windows PC
+    runs-on: self-hosted
 
     steps:
 
@@ -37,8 +38,9 @@ jobs:
       # --------------------------------
 
       - name: Build Docker image
+        shell: powershell
         run: |
-          docker build \
+          docker build `
             -t ${{ secrets.DOCKERHUB_USERNAME }}/myapp:${{ github.sha }} .
 
 
@@ -47,13 +49,14 @@ jobs:
       # --------------------------------
 
       - name: Push Docker image
+        shell: powershell
         run: |
-          docker push \
+          docker push `
             ${{ secrets.DOCKERHUB_USERNAME }}/myapp:${{ github.sha }}
 
 
       # --------------------------------
-      # 5. Configure Kubernetes
+      # 5. Set up kubectl
       # --------------------------------
 
       - name: Set up kubectl
@@ -61,35 +64,64 @@ jobs:
 
 
       # --------------------------------
-      # 6. Connect to Kubernetes
+      # 6. Configure Kubernetes
       # --------------------------------
 
       - name: Configure Kubernetes
+        shell: powershell
         run: |
-          echo "${{ secrets.KUBE_CONFIG }}" > kubeconfig
-          export KUBECONFIG=$PWD/kubeconfig
+
+          # Your Docker Desktop Kubernetes kubeconfig
+          $kubeconfig = "$env:USERPROFILE\.kube\config"
+
+          # Check that kubeconfig exists
+          if (!(Test-Path $kubeconfig)) {
+            Write-Error "Kubeconfig not found at $kubeconfig"
+            exit 1
+          }
+
+          # Make kubeconfig available to all following steps
+          echo "KUBECONFIG=$kubeconfig" >> $env:GITHUB_ENV
+
+          # Show current Kubernetes context
+          Write-Host "Current Kubernetes context:"
+          kubectl config current-context
+
+          # Test connection to Kubernetes
+          Write-Host "Kubernetes nodes:"
+          kubectl get nodes
 
 
       # --------------------------------
       # 7. Apply Kubernetes configuration
       # --------------------------------
 
-      - name: Apply ConfigMap
+      - name: Apply Persistent Volume
+        shell: powershell
         run: |
-          kubectl apply -f configmap.yaml
+          kubectl apply -f pv.yaml
 
 
       - name: Apply PVC
+        shell: powershell
         run: |
           kubectl apply -f pvc.yaml
 
 
+      - name: Apply ConfigMap
+        shell: powershell
+        run: |
+          kubectl apply -f configmap.yaml
+
+
       - name: Apply Deployment
+        shell: powershell
         run: |
           kubectl apply -f deployment.yaml
 
 
       - name: Apply Service
+        shell: powershell
         run: |
           kubectl apply -f service.yaml
 
@@ -99,9 +131,9 @@ jobs:
       # --------------------------------
 
       - name: Update application image
+        shell: powershell
         run: |
-          kubectl set image deployment/myapp \
-            myapp=${{ secrets.DOCKERHUB_USERNAME }}/myapp:${{ github.sha }}
+          kubectl set image deployment/myapp myapp=${{ secrets.DOCKERHUB_USERNAME }}/myapp:${{ github.sha }}
 
 
       # --------------------------------
@@ -109,5 +141,25 @@ jobs:
       # --------------------------------
 
       - name: Wait for rollout
+        shell: powershell
         run: |
           kubectl rollout status deployment/myapp
+
+
+      # --------------------------------
+      # 10. Show final status
+      # --------------------------------
+
+      - name: Show Kubernetes status
+        shell: powershell
+        run: |
+          Write-Host "Pods:"
+          kubectl get pods
+
+          Write-Host ""
+          Write-Host "Services:"
+          kubectl get services
+
+          Write-Host ""
+          Write-Host "Deployment:"
+          kubectl get deployment myapp
