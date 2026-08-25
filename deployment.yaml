@@ -19,7 +19,7 @@ spec:
     spec:
       containers:
         - name: myapp
-          image: myapp:2.0
+          image: navpan25/myapp
           ports:
             - containerPort: 8000
           

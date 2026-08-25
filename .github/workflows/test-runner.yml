@@ -1,0 +1,31 @@
+name: Test Self Hosted Runner
+
+on:
+  workflow_dispatch:
+
+jobs:
+
+  test:
+    runs-on: self-hosted
+
+    steps:
+
+      - name: Check Windows machine
+        run: |
+          echo "Hello from my Windows PC!"
+
+      - name: Check Docker
+        run: |
+          docker version
+
+      - name: Check kubectl
+        run: |
+          kubectl version --client
+
+      - name: Check Kubernetes
+        run: |
+          kubectl get nodes
+
+      - name: Check Pods
+        run: |
+          kubectl get pods -A
